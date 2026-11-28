@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Pendakian Gunung — Menuju Puncak Senja</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; background:#0b1e2e; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; }
+  #game-wrap { position:relative; width:100vw; height:100dvh; max-width:520px; margin:0 auto; overflow:hidden; background:#0b1e2e; touch-action:none; }
+  #game-canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; top:0; left:0; right:0; padding:8px 10px calc(8px + env(safe-area-inset-top, 0px)); pointer-events:none; z-index:5; }
+  #hud-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #alt-box { background:rgba(0,0,0,.45); color:#fff; border-radius:12px; padding:6px 10px; font-weight:700; font-size:15px; line-height:1.2; }
+  #alt-box small { display:block; font-size:10px; font-weight:600; opacity:.8; }
+  #weather-chip { background:rgba(0,0,0,.45); color:#fff; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; white-space:nowrap; }
+  #timer-text { background:rgba(0,0,0,.45); color:#fff; border-radius:12px; padding:6px 10px; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .bar-wrap { margin-top:6px; background:rgba(0,0,0,.45); border-radius:10px; padding:5px 8px; }
+  .bar-label { display:flex; justify-content:space-between; color:#fff; font-size:10px; font-weight:700; letter-spacing:.5px; margin-bottom:3px; }
+  .bar { height:9px; background:rgba(255,255,255,.18); border-radius:6px; overflow:hidden; }
+  .bar > div { height:100%; border-radius:6px; transition:width .2s linear; }
+  #prog-fill { background:linear-gradient(90deg,#38bdf8,#f59e0b); width:0%; }
+  #stamina-fill { background:linear-gradient(90deg,#22c55e,#a3e635); width:100%; }
+  #temp-fill { background:linear-gradient(90deg,#f97316,#ef4444); width:100%; }
+  #inv-row { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .inv-chip { background:rgba(0,0,0,.45); color:#fff; border-radius:10px; padding:4px 8px; font-size:13px; font-weight:700; }
+  #btn-tent { pointer-events:auto; cursor:pointer; border:1px solid #fbbf24; background:rgba(120,53,15,.75); }
+  #btn-tent.hidden { display:none; }
+  .hud-btn { pointer-events:auto; background:rgba(0,0,0,.45); color:#fff; border:none; border-radius:10px; width:36px; height:36px; font-size:17px; cursor:pointer; }
+
+  /* ---------- Toast ---------- */
+  #toast { position:absolute; top:38%; left:50%; transform:translate(-50%,-50%) scale(.9); background:rgba(0,0,0,.75); color:#fff; padding:10px 16px; border-radius:14px; font-weight:700; font-size:15px; text-align:center; opacity:0; transition:opacity .25s, transform .25s; pointer-events:none; z-index:8; max-width:86%; }
+  #toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+
+  /* ---------- Dialog NPC ---------- */
+  #dialog-box { position:absolute; left:10px; right:10px; bottom:172px; background:rgba(15,23,42,.92); border:2px solid #f59e0b; border-radius:14px; padding:12px 14px; color:#fff; z-index:9; display:none; }
+  #dialog-name { color:#fbbf24; font-weight:800; font-size:14px; margin-bottom:4px; }
+  #dialog-text { font-size:15px; line-height:1.45; }
+  #dialog-hint { margin-top:8px; font-size:11px; opacity:.65; text-align:right; }
+
+  /* ---------- Kontrol sentuh ---------- */
+  #controls { position:absolute; left:0; right:0; bottom:0; padding:0 12px calc(12px + env(safe-area-inset-bottom, 0px)); display:flex; justify-content:space-between; align-items:flex-end; z-index:6; pointer-events:none; }
+  .ctl-cluster { display:flex; align-items:flex-end; gap:10px; pointer-events:none; }
+  .ctl-btn { pointer-events:auto; border:none; border-radius:50%; background:rgba(255,255,255,.16); border:2px solid rgba(255,255,255,.45); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; user-select:none; -webkit-user-select:none; touch-action:none; }
+  .ctl-btn:active, .ctl-btn.pressed { background:rgba(245,158,11,.75); border-color:#fbbf24; }
+  .ctl-btn.big { width:72px; height:72px; font-size:13px; }
+  .ctl-btn.med { width:64px; height:64px; font-size:26px; }
+  .ctl-btn.small { width:48px; height:48px; font-size:20px; }
+  .ctl-col { display:flex; flex-direction:column; gap:8px; align-items:center; }
+
+  /* ---------- Layar overlay ---------- */
+  .screen { position:absolute; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; background:linear-gradient(180deg, rgba(7,25,43,.88), rgba(7,25,43,.94)); color:#fff; }
+  .screen.hidden { display:none; }
+  .screen h1 { font-size:30px; line-height:1.15; margin-bottom:6px; }
+  .screen h1 span { color:#fbbf24; }
+  .screen h2 { font-size:24px; margin-bottom:8px; }
+  .screen p { font-size:15px; line-height:1.55; opacity:.92; max-width:420px; }
+  .screen .sub { font-size:13px; opacity:.75; margin-top:6px; }
+  .howto { text-align:left; background:rgba(255,255,255,.08); border-radius:14px; padding:14px 16px; margin:16px 0; font-size:14px; line-height:1.7; max-width:420px; }
+  .big-btn { pointer-events:auto; background:#f59e0b; color:#1c1005; border:none; border-radius:999px; padding:15px 42px; font-size:18px; font-weight:800; cursor:pointer; margin-top:18px; box-shadow:0 6px 20px rgba(245,158,11,.45); }
+  .big-btn:active { transform:scale(.97); }
+  .big-btn.secondary { background:rgba(255,255,255,.15); color:#fff; box-shadow:none; border:2px solid rgba(255,255,255,.4); }
+  .stats { background:rgba(255,255,255,.08); border-radius:14px; padding:14px 18px; margin-top:14px; font-size:15px; line-height:1.8; min-width:260px; }
+  .stats b { color:#fbbf24; }
+  .flag-emoji { font-size:52px; margin-bottom:4px; }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div id="hud-row1">
+      <div id="alt-box"><small>KETINGGIAN</small><span id="alt-text">0 m</span> <small id="zone-text">🌲 Hutan Senja</small></div>
+      <div id="weather-chip">☀️ Cerah</div>
+      <div id="timer-text">00:00</div>
+      <button class="hud-btn" id="btn-mute" title="Suara">🔊</button>
+      <button class="hud-btn" id="btn-pause" title="Jeda">⏸️</button>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>⛰️ MENUJU PUNCAK (900 m)</span><span id="prog-text">0%</span></div>
+      <div class="bar"><div id="prog-fill"></div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>⚡ STAMINA</span><span id="stamina-text">100</span></div>
+      <div class="bar"><div id="stamina-fill"></div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-label"><span>🌡️ SUHU TUBUH</span><span id="temp-text">100°</span></div>
+      <div class="bar"><div id="temp-fill"></div></div>
+    </div>
+    <div id="inv-row">
+      <span class="inv-chip">💧 <span id="inv-water">0</span></span>
+      <span class="inv-chip">🍎 <span id="inv-food">0</span></span>
+      <span class="inv-chip">🔦 <span id="inv-flash">—</span></span>
+      <span class="inv-chip">⛺ <span id="inv-tent">0</span></span>
+      <button class="inv-chip hidden" id="btn-tent">⛺ Istirahat di Tenda</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <div id="dialog-box">
+    <div id="dialog-name"></div>
+    <div id="dialog-text"></div>
+    <div id="dialog-hint">Ketuk / tekan E untuk lanjut ✕</div>
+  </div>
+
+  <div id="controls">
+    <div class="ctl-cluster">
+      <button class="ctl-btn med" id="btn-left" aria-label="Kiri">◀</button>
+      <button class="ctl-btn med" id="btn-right" aria-label="Kanan">▶</button>
+    </div>
+    <div class="ctl-cluster">
+      <div class="ctl-col">
+        <button class="ctl-btn small" id="btn-up" aria-label="Panjat naik">▲</button>
+        <button class="ctl-btn small" id="btn-down" aria-label="Panjat turun">▼</button>
+      </div>
+      <button class="ctl-btn big" id="btn-jump">LOMPAT</button>
+      <button class="ctl-btn med" id="btn-act" aria-label="Interaksi">💬</button>
+    </div>
+  </div>
+
+  <div class="screen" id="start-screen">
+    <div class="flag-emoji">🏔️</div>
+    <h1>PENDAKIAN GUNUNG<br><span>Menuju Puncak Senja</span></h1>
+    <p>Daki Gunung Senja dari basecamp sampai puncak 900 m. Lewati hutan, panjat tebing, hadapi hujan, kabut, dan malam. Jaga stamina &amp; suhu tubuhmu!</p>
+    <div class="howto">
+      🕹️ <b>Gerak:</b> ◀ ▶ &nbsp;•&nbsp; <b>Lompat:</b> LOMPAT / Spasi<br>
+      🧗 <b>Panjat tangga/tali:</b> ▲ ▼ saat di dekatnya<br>
+      💬 <b>Ngobrol NPC:</b> tombol 💬 / E di dekat pendaki<br>
+      🎒 <b>Item:</b> jalan di atasnya untuk mengambil<br>
+      🔥 <b>Api unggun di pos:</b> pulihkan suhu &amp; stamina<br>
+      ⛺ <b>Tenda:</b> istirahat di mana saja (pulih besar)
+    </div>
+    <button class="big-btn" id="btn-start">▶ &nbsp;MULAI MENDAKI</button>
+    <p class="sub">Keyboard: panah / WASD • Spasi lompat • E interaksi • T tenda • M mute</p>
+  </div>
+
+  <div class="screen hidden" id="over-screen">
+    <div class="flag-emoji">🥶</div>
+    <h2>HIPOTERMIA!</h2>
+    <p>Suhu tubuhmu habis. Dingin gunung memang tidak main-main... tapi pendaki sejati tidak menyerah.</p>
+    <div class="stats" id="over-stats"></div>
+    <button class="big-btn" id="btn-respawn">🔥 &nbsp;RESPAWN DI POS TERAKHIR</button>
+  </div>
+
+  <div class="screen hidden" id="win-screen">
+    <div class="flag-emoji">🇮🇩</div>
+    <h2>KAMU SAMPAI PUNCAK! 🎉</h2>
+    <p>Bendera berkibar di Puncak Senja (900 m). Matahari terbenam, kabut di bawah kaki, dan semua lelah terbayar lunas.</p>
+    <div class="stats" id="win-stats"></div>
+    <button class="big-btn" id="btn-again">🏔️ &nbsp;DAKI LAGI</button>
+  </div>
+
+  <div class="screen hidden" id="paused-screen">
+    <h2>⏸️ JEDA</h2>
+    <p>Istirahat dulu, pendaki.</p>
+    <button class="big-btn" id="btn-resume">▶ &nbsp;LANJUTKAN</button>
+  </div>
+</div>
+<script>
+'use strict';
+
+/* ============================================================
+   PENDAKIAN GUNUNG — Menuju Puncak Senja
+   Satu file mandiri: canvas 2D + WebAudio, tanpa dependensi.
+   ============================================================ */
+const VW = 480, VH = 720;            // ukuran logis canvas
+const WORLD_H = 3600;                // tinggi dunia (px)
+const BASE_Y = 3520;                 // tanah basecamp (0 m)
+const SUMMIT_Y = 150;                // tanah puncak (900 m)
+const SUMMIT_ALT = 900;
+const GRAV = 0.5, MOVE_SPD = 2.6, JUMP_V = -12, CLIMB_SPD = 2.2;
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+
+/* ---------- Dunia: platform ---------- */
+const PLATFORMS = [
+  {x:0,   y:3520, w:480}, // basecamp
+  {x:40,  y:3400, w:140},
+  {x:230, y:3290, w:140},
+  {x:60,  y:3180, w:130},
+  {x:250, y:3070, w:150},
+  {x:70,  y:2960, w:140}, // Pos 1
+  {x:260, y:2850, w:130},
+  {x:70,  y:2740, w:140},
+  {x:250, y:2630, w:140},
+  {x:70,  y:2520, w:130},
+  {x:260, y:2410, w:140},
+  {x:70,  y:2300, w:130},
+  {x:260, y:2190, w:130},
+  {x:70,  y:2080, w:120},
+  {x:240, y:1970, w:140}, // Pos 2
+  {x:180, y:1800, w:140}, // atas tangga A
+  {x:40,  y:1690, w:120},
+  {x:250, y:1580, w:130}, // bawah tali A
+  {x:180, y:1410, w:140}, // atas tali A
+  {x:40,  y:1300, w:110},
+  {x:250, y:1190, w:130}, // bawah tangga B
+  {x:200, y:1020, w:140}, // Pos 3
+  {x:60,  y:910,  w:120},
+  {x:260, y:800,  w:120},
+  {x:80,  y:690,  w:110},
+  {x:250, y:580,  w:120},
+  {x:70,  y:470,  w:120},
+  {x:240, y:360,  w:130},
+  {x:90,  y:260,  w:130},
+  {x:140, y:150,  w:220}, // puncak
+];
+const LADDERS = [ // tangga & tali: x, y1 (atas), y2 (bawah), kind
+  {x:320, y1:1800, y2:1970, kind:'tangga'},
+  {x:290, y1:1410, y2:1580, kind:'tali'},
+  {x:300, y1:1020, y2:1190, kind:'tangga'},
+];
+const ROCKS = [ // batu penghalang di platform (harus dilompati)
+  {x:300, y:3290, w:26, h:26},
+  {x:110, y:2740, w:26, h:26},
+  {x:300, y:2410, w:26, h:26},
+  {x:90,  y:2080, w:26, h:26},
+  {x:280, y:1410, w:26, h:26},
+  {x:300, y:800,  w:26, h:26},
+];
+const ITEMS0 = [
+  {type:'air',       x:300, y:3290}, {type:'air',       x:130, y:2520},
+  {type:'air',       x:250, y:1410}, {type:'air',       x:300, y:580},
+  {type:'makanan',   x:320, y:3070}, {type:'makanan',   x:130, y:2080},
+  {type:'makanan',   x:320, y:1190}, {type:'makanan',   x:300, y:360},
+  {type:'senter',    x:320, y:2850}, {type:'senter',    x:100, y:1690},
+  {type:'tenda',     x:320, y:2630}, {type:'tenda',     x:120, y:910},
+];
+const NPCS = [
+  { name:'Bang Raka', color:'#f97316', x:140, y:2960, lines:[
+    'Wah, baru sampai Pos 1? Santai, Bro. Gunung nggak ke mana-mana... kecuali longsor.',
+    'Tips dari gue: minum sebelum haus, makan sebelum lapar. Jangan kayak gue dulu, pingsan di Pos 2.',
+    'Lihat api unggun itu? Duduk sebentar, angetin badan. Gratis, nggak kayak warung di bawah.',
+  ]},
+  { name:'Mbak Sari', color:'#ec4899', x:300, y:1970, lines:[
+    'Kamu bawa senter kan? Kabut di sini tebalnya kayak kuah soto.',
+    'Dulu aku pernah ketemu monyet di jalur ini. Dia nyolong pisangku. Sekarang aku bawa dua.',
+    'Jangan buru-buru. Puncak itu bonus, perjalanannya yang cerita.',
+  ]},
+  { name:'Kang Dedi', color:'#22c55e', x:270, y:1020, lines:[
+    'Dingin ya? Di sini kalau malam, jaket dua lapis aja masih kerasa kayak pakai kaos.',
+    'Puncak tinggal 200 meter lagi. Tapi jangan sombong, gunung paling suka ngerjain yang sombong.',
+    'Kalau sampai puncak, jangan lupa foto. Terus tag aku. @kangdedi_mendaki.',
+  ]},
+];
+const CHECKPOINTS = [
+  {name:'Basecamp',   x:240, y:3520},
+  {name:'Pos 1',      x:140, y:2960},
+  {name:'Pos 2',      x:300, y:1970},
+  {name:'Pos 3',      x:270, y:1020},
+];
+const CAMPFIRES = [ {x:185, y:2960}, {x:350, y:1970}, {x:315, y:1020} ];
+
+const WEATHER = [
+  {name:'Cerah', icon:'☀️', dur:45},
+  {name:'Hujan', icon:'🌧️', dur:30},
+  {name:'Kabut', icon:'🌫️', dur:25},
+  {name:'Malam', icon:'🌙', dur:35},
+];
+
+/* ---------- State ---------- */
+let state = 'menu'; // menu | playing | paused | over | win
+let items = [];
+let camY = WORLD_H - VH;
+let timeSec = 0, weatherIdx = 0, weatherT = 0;
+let deaths = 0, itemsCollected = 0, tentCooldown = 0;
+let walkPhase = 0, dialogNpc = null, dialogLine = 0, toastTimer = null;
+let rainDrops = [], snowFlakes = [], fogBlobs = [], birds = [];
+
+const player = {
+  x: 226, y: BASE_Y - 44, w: 28, h: 44,
+  vx: 0, vy: 0, dir: 1, onGround: false, climbing: false, ladder: null,
+  stamina: 100, temp: 100,
+  water: 0, food: 0, flashlight: false, tents: 0,
+  checkpoint: 0, // index CHECKPOINTS
+};
+const input = { left:false, right:false, up:false, down:false };
+let jumpQueued = false, actQueued = false;
+
+function altitude() {
+  const feet = player.y + player.h;
+  return Math.max(0, Math.round((BASE_Y - feet) * SUMMIT_ALT / (BASE_Y - SUMMIT_Y)));
+}
+function zoneOf(alt) { return alt < 400 ? 'hutan' : alt < 800 ? 'tebing' : 'puncak'; }
+function weather() { return WEATHER[weatherIdx]; }
+function resetItems() { items = ITEMS0.map(i => ({...i, taken:false})); }
+resetItems();
+
+/* ---------- Audio (WebAudio, semua disintesis) ---------- */
+const AudioSys = {
+  ctx:null, master:null, muted:false, windGain:null, rainGain:null,
+  musicTimer:null, nextNoteT:0, noteIdx:0, birdTimer:0,
+  init() {
+    if (this.ctx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = 0.9;
+      this.master.connect(this.ctx.destination);
+      const noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // angin: noise -> lowpass
+      const wind = this.ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true;
+      const wf = this.ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 420;
+      this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0.04;
+      wind.connect(wf); wf.connect(this.windGain); this.windGain.connect(this.master); wind.start();
+      // hujan: noise -> bandpass
+      const rain = this.ctx.createBufferSource(); rain.buffer = noiseBuf; rain.loop = true;
+      rain.playbackRate.value = 1.7;
+      const rf = this.ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 1800; rf.Q.value = 0.6;
+      this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = 0;
+      rain.connect(rf); rf.connect(this.rainGain); this.rainGain.connect(this.master); rain.start();
+      this.startMusic();
+    } catch (e) { /* audio tidak tersedia — game tetap jalan */ }
+  },
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : 0.9;
+    document.getElementById('btn-mute').textContent = m ? '🔇' : '🔊';
+  },
+  tone(freq, dur, type, vol, when, slideTo) {
+    if (!this.ctx || this.muted) return;
+    const t = when || this.ctx.currentTime;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.15, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  },
+  sfx(name) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (name === 'jump')   this.tone(280, 0.18, 'sine', 0.18, t, 620);
+    if (name === 'pickup') { this.tone(660, 0.12, 'triangle', 0.2, t); this.tone(990, 0.18, 'triangle', 0.2, t + 0.09); }
+    if (name === 'dialog') this.tone(880, 0.07, 'square', 0.06, t);
+    if (name === 'check')  { this.tone(523, 0.15, 'triangle', 0.2, t); this.tone(784, 0.3, 'triangle', 0.2, t + 0.12); }
+    if (name === 'tent')   { this.tone(392, 0.2, 'sine', 0.18, t); this.tone(523, 0.25, 'sine', 0.18, t + 0.15); }
+    if (name === 'hurt')   this.tone(220, 0.4, 'sawtooth', 0.1, t, 110);
+    if (name === 'win')    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.22, t + i * 0.16));
+  },
+  startMusic() {
+    // melodi pentatonik sederhana, dijadwalkan dengan lookahead
+    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 659.25];
+    const seq = [0, 2, 4, 3, 2, 4, 5, 4, 2, 1, 0, 2, 4, 6, 5, 4];
+    this.nextNoteT = this.ctx.currentTime + 0.1; this.noteIdx = 0;
+    this.musicTimer = setInterval(() => {
+      if (!this.ctx || this.muted) return;
+      while (this.nextNoteT < this.ctx.currentTime + 0.25) {
+        const f = scale[seq[this.noteIdx % seq.length]];
+        this.tone(f, 0.5, 'triangle', 0.055, this.nextNoteT);
+        this.nextNoteT += 0.46; this.noteIdx++;
+      }
+    }, 120);
+  },
+  update(dt) {
+    if (!this.ctx) return;
+    const alt = altitude();
+    const w = weather();
+    const targetWind = 0.03 + (alt / SUMMIT_ALT) * 0.06 + (w.name === 'Hujan' ? 0.03 : 0);
+    if (this.windGain) this.windGain.gain.setTargetAtTime(this.muted ? 0 : targetWind, this.ctx.currentTime, 0.5);
+    if (this.rainGain) this.rainGain.gain.setTargetAtTime(this.muted ? 0 : (w.name === 'Hujan' ? 0.11 : 0), this.ctx.currentTime, 0.5);
+    // kicau burung: siang cerah di hutan
+    this.birdTimer -= dt;
+    if (this.birdTimer <= 0) {
+      this.birdTimer = 2 + Math.random() * 4;
+      if (w.name === 'Cerah' && alt < 400 && !this.muted) {
+        const base = 2400 + Math.random() * 800, t = this.ctx.currentTime + 0.05;
+        for (let i = 0; i < 3; i++) this.tone(base + i * 250, 0.09, 'sine', 0.045, t + i * 0.13, base + 600 + i * 200);
+      }
+    }
+  },
+};
+
+
+/* ---------- Helper UI ---------- */
+const $ = id => document.getElementById(id);
+function showToast(msg, ms) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || 2600);
+}
+function fmtTime(s) {
+  const m = Math.floor(s / 60), ss = Math.floor(s % 60);
+  return String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+}
+function openDialog(npc) {
+  dialogNpc = npc; dialogLine = 0;
+  $('dialog-name').textContent = '💬 ' + npc.name + ' — ' + CHECKPOINTS.find(c => Math.abs(c.x - npc.x) < 5 && c.y === npc.y)?.name;
+  $('dialog-text').textContent = npc.lines[0];
+  $('dialog-box').style.display = 'block';
+  AudioSys.sfx('dialog');
+}
+function advanceDialog() {
+  if (!dialogNpc) return;
+  dialogLine++;
+  if (dialogLine >= dialogNpc.lines.length) { closeDialog(); return; }
+  $('dialog-text').textContent = dialogNpc.lines[dialogLine];
+  AudioSys.sfx('dialog');
+}
+function closeDialog() { dialogNpc = null; $('dialog-box').style.display = 'none'; }
+
+function useTent() {
+  if (state !== 'playing' || player.tents <= 0 || tentCooldown > 0) return;
+  player.tents--; tentCooldown = 5;
+  player.temp = Math.min(100, player.temp + 40);
+  player.stamina = Math.min(100, player.stamina + 60);
+  AudioSys.sfx('tent');
+  showToast('⛺ Istirahat di tenda... hangat! Suhu +40, Stamina +60');
+  updateHUD();
+}
+
+/* ---------- Fisika & update ---------- */
+function ladderAt(px, feetY) {
+  for (const l of LADDERS) {
+    if (Math.abs(px - l.x) < 24 && feetY >= l.y1 - 12 && feetY <= l.y2 + 14) return l;
+  }
+  return null;
+}
+function landOnPlatform(prevBottom, newBottom, x) {
+  for (const p of PLATFORMS) {
+    if (x + player.w > p.x + 2 && x < p.x + p.w - 2 &&
+        prevBottom <= p.y + 1 && newBottom >= p.y) return p;
+  }
+  return null;
+}
+function update(dt) {
+  // dt dalam detik (max 0.05)
+  timeSec += dt;
+  weatherT += dt;
+  if (weatherT >= weather().dur) { weatherT = 0; weatherIdx = (weatherIdx + 1) % WEATHER.length; showToast(weather().icon + ' Cuaca berubah: ' + weather().name); }
+  if (tentCooldown > 0) tentCooldown -= dt;
+
+  const feetY = player.y + player.h;
+  const cx = player.x + player.w / 2;
+  const nearLadder = ladderAt(cx, feetY);
+
+  // mulai / lanjut memanjat
+  if (nearLadder && !player.climbing && (input.up || input.down)) {
+    player.climbing = true; player.ladder = nearLadder; player.vy = 0;
+    player.x = nearLadder.x - player.w / 2;
+  }
+  if (player.climbing) {
+    const l = player.ladder;
+    const cdir = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+    player.y += cdir * CLIMB_SPD * dt * 60;
+    if (cdir !== 0) player.stamina = Math.max(0, player.stamina - 0.25 * dt * 60);
+    if (player.stamina <= 0) { player.climbing = false; }
+    const top = l.y1 - player.h, bot = l.y2 - player.h;
+    if (player.y <= top) { player.y = top; player.climbing = false; player.onGround = true; }
+    if (player.y >= bot) { player.y = bot; player.climbing = false; player.onGround = true; }
+    if ((input.left || input.right) && !input.up && !input.down) { player.climbing = false; }
+  } else {
+    // gerak horizontal
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    const spd = player.stamina <= 0 ? MOVE_SPD * 0.45 : MOVE_SPD;
+    player.vx = dir * spd * (dt * 60);
+    if (dir !== 0) { player.dir = dir; walkPhase += dt * 10; player.stamina = Math.max(0, player.stamina - 0.05 * dt * 60); }
+    else if (player.onGround) { player.stamina = Math.min(100, player.stamina + 0.35 * dt * 60); }
+    player.x += player.vx;
+    if (player.x < 4) player.x = 4;
+    if (player.x > VW - player.w - 4) player.x = VW - player.w - 4;
+    // batu: tabrakan samping
+    for (const r of ROCKS) {
+      const rockTop = r.y - r.h;
+      if (player.x + player.w > r.x && player.x < r.x + r.w &&
+          player.y + player.h > rockTop + 6 && player.y < r.y) {
+        if (player.vx > 0) player.x = r.x - player.w;
+        else if (player.vx < 0) player.x = r.x + r.w;
+      }
+    }
+    // lompat
+    if (jumpQueued) {
+      jumpQueued = false;
+      if (player.onGround && player.stamina > 0) {
+        player.vy = JUMP_V; player.onGround = false;
+        player.stamina = Math.max(0, player.stamina - 6);
+        AudioSys.sfx('jump');
+      }
+    }
+    // gravitasi
+    player.vy += GRAV * dt * 60;
+    if (player.vy > 14) player.vy = 14;
+    const prevBottom = player.y + player.h;
+    player.y += player.vy * dt * 60;
+    const newBottom = player.y + player.h;
+    player.onGround = false;
+    if (player.vy >= 0) {
+      const p = landOnPlatform(prevBottom, newBottom, player.x);
+      if (p) { player.y = p.y - player.h; player.vy = 0; player.onGround = true; }
+      for (const r of ROCKS) {
+        if (player.x + player.w > r.x + 2 && player.x < r.x + r.w - 2 &&
+            prevBottom <= r.y - r.h + 1 && newBottom >= r.y - r.h) {
+          player.y = r.y - r.h - player.h; player.vy = 0; player.onGround = true;
+        }
+      }
+    }
+    if (player.y + player.h > WORLD_H + 40) { respawn(); return; }
+  }
+
+  // interaksi (E / tombol 💬)
+  if (actQueued) {
+    actQueued = false;
+    if (dialogNpc) { advanceDialog(); }
+    else {
+      let best = null, bestD = 70;
+      for (const n of NPCS) {
+        const d = Math.abs((player.x + player.w / 2) - n.x) + Math.abs((player.y + player.h) - n.y);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      if (best) openDialog(best);
+    }
+  }
+
+  // ambil item
+  for (const it of items) {
+    if (it.taken) continue;
+    const ix = it.x - 14, iy = it.y - 34;
+    if (player.x + player.w > ix && player.x < ix + 28 && player.y + player.h > iy && player.y < iy + 28) {
+      it.taken = true; itemsCollected++;
+      AudioSys.sfx('pickup');
+      if (it.type === 'air') { player.water++; player.stamina = Math.min(100, player.stamina + 25); player.temp = Math.min(100, player.temp + 3); showToast('💧 Air didapat! Stamina +25'); }
+      if (it.type === 'makanan') { player.food++; player.stamina = Math.min(100, player.stamina + 35); player.temp = Math.min(100, player.temp + 12); showToast('🍎 Makanan didapat! Stamina +35, Suhu +12'); }
+      if (it.type === 'senter') { player.flashlight = true; showToast('🔦 Senter didapat! Malam & kabut jadi lebih terang'); }
+      if (it.type === 'tenda') { player.tents++; showToast('⛺ Tenda didapat! Tekan tombol tenda untuk istirahat'); }
+    }
+  }
+
+  // checkpoint
+  for (let i = 0; i < CHECKPOINTS.length; i++) {
+    const c = CHECKPOINTS[i];
+    if (Math.abs((player.x + player.w / 2) - c.x) < 80 && Math.abs((player.y + player.h) - c.y) < 30) {
+      if (player.checkpoint !== i) {
+        player.checkpoint = i;
+        AudioSys.sfx('check');
+        showToast('🚩 Checkpoint: ' + c.name + '! (respawn di sini kalau hipotermia)');
+      }
+    }
+  }
+
+  // api unggun: pulih suhu + stamina
+  for (const f of CAMPFIRES) {
+    if (Math.abs((player.x + player.w / 2) - f.x) < 95 && Math.abs((player.y + player.h) - f.y) < 40) {
+      player.temp = Math.min(100, player.temp + 2.2 * dt);
+      player.stamina = Math.min(100, player.stamina + 1.8 * dt);
+    }
+  }
+
+  // suhu tubuh
+  const alt = altitude(), w = weather();
+  let drain = (alt / SUMMIT_ALT) * 0.10; // makin tinggi makin dingin
+  if (w.name === 'Hujan') drain += 0.22;
+  if (w.name === 'Malam') drain += 0.22;
+  if (w.name === 'Kabut') drain += 0.10;
+  if (w.name === 'Cerah' && alt < 400) drain -= 0.06; // siang di hutan menghangatkan
+  player.temp -= drain * dt;
+  if (player.temp <= 0) { player.temp = 0; gameOver(); return; }
+  if (player.temp < 25 && Math.random() < dt * 0.5) AudioSys.sfx('hurt');
+
+  // menang: sampai tanah puncak
+  if (player.y + player.h <= SUMMIT_Y + 12 && player.x + player.w > 140 && player.x < 360) { winGame(); return; }
+
+  // partikel cuaca
+  updateParticles(dt);
+  // kamera mengikuti pemain (halus)
+  const target = Math.max(0, Math.min(WORLD_H - VH, player.y + player.h / 2 - VH * 0.55));
+  camY += (target - camY) * Math.min(1, dt * 6);
+  AudioSys.update(dt);
+  updateHUD();
+}
+
+function updateParticles(dt) {
+  const w = weather();
+  if (w.name === 'Hujan') {
+    for (let i = 0; i < 4; i++) rainDrops.push({x: Math.random() * VW, y: -10, s: 9 + Math.random() * 5});
+  }
+  rainDrops = rainDrops.filter(d => (d.y += d.s * dt * 60) < VH + 12);
+  if (zoneOf(altitude()) === 'puncak') {
+    for (let i = 0; i < 2; i++) snowFlakes.push({x: Math.random() * VW, y: -6, s: 1 + Math.random(), ph: Math.random() * 6});
+  }
+  snowFlakes = snowFlakes.filter(f => (f.y += f.s * dt * 60) < VH + 8);
+  if (w.name === 'Kabut' && fogBlobs.length < 7 && Math.random() < dt * 2) {
+    fogBlobs.push({x: -120, y: 80 + Math.random() * (VH - 160), s: 0.4 + Math.random() * 0.5, r: 90 + Math.random() * 90});
+  }
+  fogBlobs.forEach(b => b.x += b.s * dt * 60);
+  fogBlobs = fogBlobs.filter(b => b.x < VW + 160);
+}
+
+function respawn() {
+  const c = CHECKPOINTS[player.checkpoint];
+  player.x = c.x - player.w / 2; player.y = c.y - player.h;
+  player.vx = 0; player.vy = 0; player.climbing = false;
+  player.temp = 70; player.stamina = 70;
+  camY = Math.max(0, Math.min(WORLD_H - VH, player.y - 300));
+  showToast('🔥 Kamu kembali ke ' + c.name);
+}
+function gameOver() {
+  state = 'over';
+  AudioSys.sfx('hurt');
+  $('over-stats').innerHTML =
+    '⛰️ Ketinggian tercapai: <b>' + altitude() + ' m</b><br>' +
+    '⏱️ Waktu: <b>' + fmtTime(timeSec) + '</b> &nbsp;•&nbsp; 🎒 Item: <b>' + itemsCollected + '</b><br>' +
+    '🚩 Pos terakhir: <b>' + CHECKPOINTS[player.checkpoint].name + '</b>';
+  $('over-screen').classList.remove('hidden');
+}
+function winGame() {
+  state = 'win';
+  AudioSys.sfx('win');
+  $('win-stats').innerHTML =
+    '⛰️ Puncak Senja: <b>900 m</b><br>' +
+    '⏱️ Waktu tempuh: <b>' + fmtTime(timeSec) + '</b><br>' +
+    '🎒 Item terkumpul: <b>' + itemsCollected + '</b> &nbsp;•&nbsp; 🥶 Hipotermia: <b>' + deaths + '×</b>';
+  $('win-screen').classList.remove('hidden');
+}
+function resetGame() {
+  player.x = 226; player.y = BASE_Y - 44; player.vx = 0; player.vy = 0;
+  player.dir = 1; player.onGround = false; player.climbing = false; player.ladder = null;
+  player.stamina = 100; player.temp = 100;
+  player.water = 0; player.food = 0; player.flashlight = false; player.tents = 0;
+  player.checkpoint = 0;
+  timeSec = 0; weatherIdx = 0; weatherT = 0; deaths = 0; itemsCollected = 0; tentCooldown = 0;
+  camY = WORLD_H - VH; rainDrops = []; snowFlakes = []; fogBlobs = [];
+  closeDialog(); resetItems(); updateHUD();
+}
+function updateHUD() {
+  const alt = altitude();
+  $('alt-text').textContent = alt + ' m';
+  $('zone-text').textContent = alt < 400 ? '🌲 Hutan Senja' : alt < 800 ? '⛰️ Tebing Batu' : '❄️ Zona Puncak';
+  $('prog-fill').style.width = Math.min(100, alt / SUMMIT_ALT * 100) + '%';
+  $('prog-text').textContent = Math.round(Math.min(100, alt / SUMMIT_ALT * 100)) + '%';
+  $('stamina-fill').style.width = player.stamina + '%';
+  $('stamina-text').textContent = Math.round(player.stamina);
+  $('temp-fill').style.width = player.temp + '%';
+  $('temp-text').textContent = Math.round(player.temp) + '°';
+  $('weather-chip').textContent = weather().icon + ' ' + weather().name;
+  $('timer-text').textContent = fmtTime(timeSec);
+  $('inv-water').textContent = player.water;
+  $('inv-food').textContent = player.food;
+  $('inv-flash').textContent = player.flashlight ? '✓' : '—';
+  $('inv-tent').textContent = player.tents;
+  $('btn-tent').classList.toggle('hidden', player.tents <= 0);
+}
+
+
+/* ---------- Render ---------- */
+function resize() {
+  const wrap = document.getElementById('game-wrap');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(wrap.clientWidth * dpr);
+  canvas.height = Math.round(wrap.clientHeight * dpr);
+}
+window.addEventListener('resize', resize);
+
+function skyColors() {
+  const w = weather();
+  if (w.name === 'Hujan') return ['#5b6b7c', '#8fa3b5'];
+  if (w.name === 'Kabut') return ['#aebac2', '#cfd8dc'];
+  if (w.name === 'Malam') return ['#0a1128', '#1b2a4a'];
+  const alt = altitude();
+  if (alt > 700) return ['#7db8e8', '#cfe8f7'];
+  return ['#4aa3df', '#bfe6f7'];
+}
+function drawBackground() {
+  const [c1, c2] = skyColors();
+  const g = ctx.createLinearGradient(0, 0, 0, VH);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  const w = weather();
+  if (w.name === 'Malam') {
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 40; i++) {
+      const sx = (i * 97.3) % VW, sy = (i * 57.7) % 300;
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(timeSec * 2 + i));
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f4f1de';
+    ctx.beginPath(); ctx.arc(400, 90, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e5ddb0';
+    ctx.beginPath(); ctx.arc(392, 84, 5, 0, Math.PI * 2); ctx.arc(408, 96, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // matahari / awan
+  if (w.name === 'Cerah') {
+    ctx.fillStyle = '#ffd54a';
+    ctx.beginPath(); ctx.arc(410, 80, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 3; i++) {
+      const cxp = ((timeSec * 6 + i * 190) % (VW + 160)) - 80;
+      const cyp = 60 + i * 46 - camY * 0.05 % 30;
+      ctx.beginPath();
+      ctx.ellipse(cxp, cyp, 34, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(cxp + 22, cyp + 4, 24, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // pegunungan parallax (jauh & dekat)
+  drawRidge(0.12, '#6b8cae', 300, 0.55);
+  drawRidge(0.3, '#4a6a8a', 420, 0.75);
+}
+function drawRidge(factor, color, baseY, amp) {
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.55;
+  ctx.beginPath();
+  const off = (camY * factor) % 240;
+  ctx.moveTo(-10, VH + 10);
+  for (let x = -10; x <= VW + 60; x += 60) {
+    const peak = baseY - 90 - Math.abs(Math.sin((x + off) * 0.02)) * 130 * amp - Math.sin((x + off) * 0.045) * 40;
+    ctx.lineTo(x, peak);
+  }
+  ctx.lineTo(VW + 10, VH + 10);
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function zoneColor(alt) {
+  if (alt < 400) return { top: '#5d8a4a', side: '#4a6b3a', ground: '#6b9e57' };
+  if (alt < 800) return { top: '#8a7a68', side: '#6b5d4f', ground: '#7d6e5d' };
+  return { top: '#e8eef2', side: '#9fb2c1', ground: '#cdd9e2' };
+}
+function drawTree(x, y, s) {
+  ctx.fillStyle = '#5d4037'; ctx.fillRect(x - 3 * s, y - 18 * s, 6 * s, 18 * s);
+  ctx.fillStyle = '#2e7d32';
+  for (let i = 0; i < 3; i++) {
+    const w = (26 - i * 7) * s, yy = y - 16 * s - i * 12 * s;
+    ctx.beginPath(); ctx.moveTo(x - w / 2, yy); ctx.lineTo(x, yy - 16 * s); ctx.lineTo(x + w / 2, yy); ctx.closePath(); ctx.fill();
+  }
+}
+function drawHiker(x, y, color, facing, climbing, walkPh, name) {
+  ctx.save();
+  ctx.translate(x + 14, y);
+  if (name) {
+    ctx.fillStyle = 'rgba(0,0,0,.5)';
+    ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(name, 0, -52);
+  }
+  // bayangan
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  ctx.beginPath(); ctx.ellipse(0, 44, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+  const legSwing = climbing ? 0 : Math.sin(walkPh) * 5;
+  // kaki
+  ctx.fillStyle = '#37474f';
+  ctx.fillRect(-8 + legSwing * 0.4, 32, 6, 12);
+  ctx.fillRect(2 - legSwing * 0.4, 32, 6, 12);
+  // badan (jaket)
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.roundRect(-11, 12, 22, 22, 6); ctx.fill();
+  // ransel
+  ctx.fillStyle = '#6d4c41';
+  ctx.beginPath(); ctx.roundRect(facing > 0 ? -16 : 8, 14, 9, 16, 4); ctx.fill();
+  // lengan
+  ctx.fillStyle = color;
+  if (climbing) { ctx.fillRect(-13, -2, 5, 16); ctx.fillRect(8, -2, 5, 16); }
+  else { ctx.fillRect(-14, 14, 5, 14); ctx.fillRect(9, 14, 5, 14); }
+  // kepala + beanie
+  ctx.fillStyle = '#ffcc9e';
+  ctx.beginPath(); ctx.arc(0, 4, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#d32f2f';
+  ctx.beginPath(); ctx.arc(0, 2, 9, Math.PI, 0); ctx.fill();
+  ctx.fillRect(-9, 0, 18, 3);
+  // mata
+  ctx.fillStyle = '#222';
+  ctx.fillRect(facing > 0 ? 2 : -5, 3, 2, 2);
+  ctx.restore();
+}
+function drawFire(x, y, t) {
+  ctx.fillStyle = '#78909c';
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(x + i * 12, y - 2, 5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x - 12, y - 2); ctx.lineTo(x + 12, y - 10); ctx.moveTo(x + 12, y - 2); ctx.lineTo(x - 12, y - 10); ctx.stroke();
+  const fl = 1 + Math.sin(t * 11 + x) * 0.18 + Math.sin(t * 23) * 0.1;
+  const grad = ctx.createRadialGradient(x, y - 14, 2, x, y - 14, 42);
+  grad.addColorStop(0, 'rgba(255,200,60,.55)'); grad.addColorStop(1, 'rgba(255,120,0,0)');
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x, y - 14, 42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ff9800';
+  ctx.beginPath(); ctx.moveTo(x - 9, y - 4); ctx.quadraticCurveTo(x - 12, y - 22 * fl, x, y - 30 * fl); ctx.quadraticCurveTo(x + 12, y - 22 * fl, x + 9, y - 4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffeb3b';
+  ctx.beginPath(); ctx.moveTo(x - 5, y - 4); ctx.quadraticCurveTo(x - 6, y - 14 * fl, x, y - 20 * fl); ctx.quadraticCurveTo(x + 6, y - 14 * fl, x + 5, y - 4); ctx.closePath(); ctx.fill();
+}
+function drawItem(it, t) {
+  const bob = Math.sin(t * 3 + it.x) * 3;
+  const x = it.x, y = it.y - 22 + bob;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(255,255,255,.25)';
+  ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const emoji = { air: '💧', makanan: '🍎', senter: '🔦', tenda: '⛺' }[it.type];
+  ctx.fillText(emoji, 0, 1);
+  ctx.restore();
+}
+function render() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = canvas.width / dpr, ch = canvas.height / dpr;
+  const scale = Math.min(cw / VW, ch / VH);
+  const ox = (cw - VW * scale) / 2, oy = (ch - VH * scale) / 2;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b1e2e'; ctx.fillRect(0, 0, cw, ch);
+  ctx.save();
+  ctx.translate(ox, oy); ctx.scale(scale, scale);
+  ctx.save();
+  drawBackground(); // langit + parallax (ruang layar, BUKAN dunia)
+  ctx.save();
+  ctx.translate(0, -camY);
+  // dunia: platform, pohon, api, tangga, item, npc, pemain, bendera
+  // pohon hias di zona hutan
+  for (let i = 0; i < PLATFORMS.length; i++) {
+    const p = PLATFORMS[i];
+    const alt = (BASE_Y - p.y) * SUMMIT_ALT / (BASE_Y - SUMMIT_Y);
+    if (alt < 400 && p.w > 100 && i % 2 === 0) drawTree(p.x + 18, p.y, 0.9);
+    if (alt < 400 && p.w > 130 && i % 3 === 1) drawTree(p.x + p.w - 18, p.y, 0.75);
+  }
+  // platform
+  for (const p of PLATFORMS) {
+    const alt = (BASE_Y - p.y) * SUMMIT_ALT / (BASE_Y - SUMMIT_Y);
+    const zc = zoneColor(alt);
+    ctx.fillStyle = zc.side; ctx.fillRect(p.x, p.y, p.w, 14);
+    ctx.fillStyle = zc.top; ctx.fillRect(p.x, p.y, p.w, 6);
+    if (alt >= 800) { ctx.fillStyle = '#ffffff'; ctx.fillRect(p.x, p.y - 2, p.w, 4); }
+    if (alt >= 400 && alt < 800) {
+      ctx.fillStyle = 'rgba(0,0,0,.18)';
+      ctx.fillRect(p.x + p.w * 0.3, p.y + 4, 3, 8); ctx.fillRect(p.x + p.w * 0.65, p.y + 6, 3, 6);
+    }
+  }
+  // batu
+  for (const r of ROCKS) {
+    ctx.fillStyle = '#78909c';
+    ctx.beginPath(); ctx.roundRect(r.x, r.y - r.h, r.w, r.h, 5); ctx.fill();
+    ctx.fillStyle = '#90a4ae'; ctx.fillRect(r.x + 4, r.y - r.h + 4, 8, 5);
+  }
+  // tangga & tali
+  for (const l of LADDERS) {
+    ctx.strokeStyle = l.kind === 'tali' ? '#8d6e63' : '#a1887f'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(l.x - 7, l.y1); ctx.lineTo(l.x - 7, l.y2); ctx.moveTo(l.x + 7, l.y1); ctx.lineTo(l.x + 7, l.y2); ctx.stroke();
+    if (l.kind === 'tangga') {
+      ctx.lineWidth = 3;
+      for (let y = l.y1 + 12; y < l.y2; y += 16) {
+        ctx.beginPath(); ctx.moveTo(l.x - 7, y); ctx.lineTo(l.x + 7, y); ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = '#8d6e63';
+      for (let y = l.y1 + 10; y < l.y2; y += 22) { ctx.beginPath(); ctx.arc(l.x, y, 3, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  // api unggun
+  for (const f of CAMPFIRES) drawFire(f.x, f.y, timeSec);
+  // item
+  for (const it of items) if (!it.taken) drawItem(it, timeSec);
+  // NPC
+  for (const n of NPCS) {
+    drawHiker(n.x - 14, n.y - 44, n.color, -1, false, 0, n.name);
+    const near = Math.abs((player.x + player.w / 2) - n.x) < 70 && Math.abs((player.y + player.h) - n.y) < 40;
+    if (near && !dialogNpc) {
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('💬', n.x, n.y - 66);
+    }
+  }
+  // bendera puncak
+  ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(300, SUMMIT_Y); ctx.lineTo(300, SUMMIT_Y - 58); ctx.stroke();
+  const wave = Math.sin(timeSec * 5) * 4;
+  ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(300, SUMMIT_Y - 58); ctx.lineTo(300 + 34, SUMMIT_Y - 52 + wave); ctx.lineTo(300, SUMMIT_Y - 46); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(300, SUMMIT_Y - 46); ctx.lineTo(300 + 34, SUMMIT_Y - 40 + wave); ctx.lineTo(300, SUMMIT_Y - 34); ctx.closePath(); ctx.fill();
+  // pemain
+  drawHiker(player.x, player.y, '#e8590c', player.dir, player.climbing, walkPhase, null);
+  ctx.restore();
+
+  // partikel hujan
+  const w = weather();
+  const altNow = altitude();
+  if (w.name === 'Hujan') {
+    ctx.strokeStyle = 'rgba(174,194,224,.7)'; ctx.lineWidth = 1.5;
+    for (const d of rainDrops) { ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 3, d.y + 12); ctx.stroke(); }
+  }
+  if (zoneOf(altNow) === 'puncak') {
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (const f of snowFlakes) { ctx.beginPath(); ctx.arc(f.x + Math.sin(timeSec * 2 + f.ph) * 8, f.y, 2.2, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // kabut
+  if (w.name === 'Kabut') {
+    for (const b of fogBlobs) {
+      const fg = ctx.createRadialGradient(b.x, b.y, 10, b.x, b.y, b.r);
+      fg.addColorStop(0, 'rgba(220,228,232,.5)'); fg.addColorStop(1, 'rgba(220,228,232,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(210,220,224,.18)'; ctx.fillRect(0, 0, VW, VH);
+  }
+  // malam: gelap + senter
+  if (w.name === 'Malam') {
+    const px = player.x + 14 - 0, py = player.y + 22 - camY;
+    const r = player.flashlight ? 190 : 95;
+    const dg = ctx.createRadialGradient(px, py, 20, px, py, r);
+    dg.addColorStop(0, 'rgba(4,8,20,0)');
+    dg.addColorStop(0.75, 'rgba(4,8,20,.55)');
+    dg.addColorStop(1, 'rgba(4,8,20,.88)');
+    ctx.fillStyle = dg; ctx.fillRect(0, 0, VW, VH);
+  }
+  ctx.restore();
+}
+
+/* ---------- Input ---------- */
+function bindHold(id, on, off) {
+  const el = $(id);
+  const start = e => { e.preventDefault(); el.classList.add('pressed'); on(); };
+  const end = e => { e.preventDefault(); el.classList.remove('pressed'); off(); };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
+}
+bindHold('btn-left', () => input.left = true, () => input.left = false);
+bindHold('btn-right', () => input.right = true, () => input.right = false);
+bindHold('btn-up', () => input.up = true, () => input.up = false);
+bindHold('btn-down', () => input.down = true, () => input.down = false);
+bindHold('btn-jump', () => { jumpQueued = true; }, () => {});
+bindHold('btn-act', () => { actQueued = true; }, () => {});
+$('dialog-box').addEventListener('click', () => advanceDialog());
+$('btn-tent').addEventListener('click', useTent);
+
+const KEYMAP = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+};
+window.addEventListener('keydown', e => {
+  if (KEYMAP[e.code] !== undefined) { input[KEYMAP[e.code]] = true; e.preventDefault(); }
+  if (e.code === 'Space') { if (!e.repeat) jumpQueued = true; e.preventDefault(); }
+  if (e.code === 'KeyE' && !e.repeat) actQueued = true;
+  if (e.code === 'KeyT' && !e.repeat) useTent();
+  if (e.code === 'KeyM' && !e.repeat) AudioSys.setMuted(!AudioSys.muted);
+  if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) togglePause();
+});
+window.addEventListener('keyup', e => {
+  if (KEYMAP[e.code] !== undefined) input[KEYMAP[e.code]] = false;
+});
+$('btn-mute').addEventListener('click', () => AudioSys.setMuted(!AudioSys.muted));
+$('btn-pause').addEventListener('click', togglePause);
+$('btn-resume').addEventListener('click', togglePause);
+function togglePause() {
+  if (state === 'playing') { state = 'paused'; $('paused-screen').classList.remove('hidden'); }
+  else if (state === 'paused') { state = 'playing'; $('paused-screen').classList.add('hidden'); }
+}
+$('btn-start').addEventListener('click', () => {
+  AudioSys.init();
+  if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') AudioSys.ctx.resume();
+  resetGame();
+  state = 'playing';
+  $('start-screen').classList.add('hidden');
+  showToast('🏔️ Selamat mendaki! Cari Pos 1 di ketinggian ~150 m');
+});
+$('btn-respawn').addEventListener('click', () => {
+  deaths++;
+  respawn();
+  state = 'playing';
+  $('over-screen').classList.add('hidden');
+});
+$('btn-again').addEventListener('click', () => {
+  resetGame();
+  state = 'playing';
+  $('win-screen').classList.add('hidden');
+});
+
+/* ---------- Loop ---------- */
+let lastT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
+  lastT = t;
+  if (state === 'playing') update(dt);
+  render();
+}
+
+/* ---------- Debug hook (untuk pengujian otomatis) ---------- */
+window.__game = {
+  get state() { return state; },
+  player, items,
+  altitude, weather, zoneOf,
+  teleport(x, y) { player.x = x; player.y = y; player.vx = 0; player.vy = 0; player.climbing = false; camY = Math.max(0, Math.min(WORLD_H - VH, y - 300)); },
+  setWeather(i) { weatherIdx = i % WEATHER.length; weatherT = 0; },
+  give(type) {
+    if (type === 'air') player.water++;
+    if (type === 'makanan') player.food++;
+    if (type === 'senter') player.flashlight = true;
+    if (type === 'tenda') player.tents++;
+  },
+  start() { $('btn-start').click(); },
+  press(name, ms) {
+    const map = { left: 'left', right: 'right', up: 'up', down: 'down' };
+    if (name === 'jump') { jumpQueued = true; return; }
+    if (name === 'act') { actQueued = true; return; }
+    if (map[name]) { input[map[name]] = true; setTimeout(() => input[map[name]] = false, ms || 300); }
+  },
+};
+
+resize();
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
